@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MapPin, Droplets, Wind, ArrowUp, ArrowDown, Star, Columns2, Share2, Check } from "lucide-react";
 import HeroArt from "./HeroArt";
+import AmbientSoundButton from "./AmbientSoundButton";
 import {
   City,
   Lang,
@@ -32,7 +33,7 @@ interface Props {
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs sm:px-3.5 sm:py-2 sm:text-sm backdrop-blur-xl">
+    <span className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3 py-1.5 text-xs sm:px-3.5 sm:py-2 sm:text-sm backdrop-blur-xl shadow-sm">
       {children}
     </span>
   );
@@ -106,9 +107,9 @@ ${window.location.href}`);
 
   return (
     <section className="relative grid items-center gap-4 py-2 sm:py-4 md:grid-cols-[1.15fr_0.85fr] md:py-6">
-      {/* text side */}
       <div className="animate-fade-up relative z-10">
-        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-white/85">
+        {/* Live badge + Date */}
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-white/85 md:justify-start">
           <span className="relative flex h-2.5 w-2.5">
             <span className={cn("absolute inset-0 rounded-full", data.fromCache ? "bg-amber-400" : "bg-emerald-300")} />
             <svg className="absolute -inset-1.5 h-5 w-5" viewBox="0 0 20 20">
@@ -136,24 +137,17 @@ ${window.location.href}`);
           </span>
         </div>
 
-        {/* City title + mobile art preview */}
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-x-2 text-3xl font-extrabold tracking-tight sm:text-4xl md:text-6xl">
-              <MapPin className="h-7 w-7 shrink-0 sm:h-8 sm:w-8 md:h-11 md:w-11" style={{ color: palette.accent }} />
-              <span>{displayName}</span>
-            </h2>
-            {place && <p className="mt-0.5 text-xs sm:text-sm text-white/70">{place}</p>}
-          </div>
-
-          {/* Compact HeroArt on Mobile */}
-          <div className="h-24 w-24 shrink-0 sm:h-28 sm:w-28 md:hidden">
-            <HeroArt code={c.code} isDay={c.isDay} />
-          </div>
+        {/* City title */}
+        <div className="mt-2.5 text-center md:text-start">
+          <h2 className="inline-flex items-center justify-center gap-x-2 text-3xl font-extrabold tracking-tight sm:text-4xl md:justify-start md:text-6xl">
+            <MapPin className="h-7 w-7 shrink-0 sm:h-8 sm:w-8 md:h-11 md:w-11" style={{ color: palette.accent }} />
+            <span>{displayName}</span>
+          </h2>
+          {place && <p className="mt-0.5 text-xs sm:text-sm text-white/70">{place}</p>}
         </div>
 
-        {/* Action buttons: Pin, Compare, Share */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Action buttons: Pin, Compare, Share, Ambient Sound */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 md:justify-start">
           <button
             onClick={onTogglePin}
             className={cn(
@@ -172,7 +166,7 @@ ${window.location.href}`);
             className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/85 backdrop-blur-xl transition hover:bg-white/20"
           >
             <Columns2 className="h-3.5 w-3.5 text-sky-300" />
-            {lang === "fa" ? "مقایسه شهرها" : "Compare"}
+            {lang === "fa" ? "مقایسه" : "Compare"}
           </button>
 
           <button
@@ -182,48 +176,78 @@ ${window.location.href}`);
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-300" />
-                <span className="text-emerald-200">{lang === "fa" ? "گزارش کپی شد!" : "Copied!"}</span>
+                <span className="text-emerald-200">{lang === "fa" ? "کپی شد!" : "Copied!"}</span>
               </>
             ) : (
               <>
                 <Share2 className="h-3.5 w-3.5 text-amber-200" />
-                <span>{lang === "fa" ? "اشتراک‌گذاری" : "Share"}</span>
+                <span>{lang === "fa" ? "اشتراک" : "Share"}</span>
               </>
             )}
           </button>
+
+          <AmbientSoundButton code={c.code} isDay={c.isDay} lang={lang} />
         </div>
 
-        {/* Big Temperature */}
+        {/* Mobile Cinematic Hero Stage */}
+        <div className="relative mt-4 flex flex-col items-center justify-center rounded-[30px] border border-white/20 bg-linear-to-b from-white/[0.13] to-white/[0.02] px-4 py-5 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.35)] md:hidden">
+          <div
+            className="pointer-events-none absolute top-6 h-44 w-44 rounded-full opacity-45 blur-3xl"
+            style={{ background: palette.accent }}
+          />
+          <div className="relative h-44 w-44" key={`mob-${c.code}-${c.isDay}`}>
+            <HeroArt code={c.code} isDay={c.isDay} />
+          </div>
+
+          <div dir="ltr" className="-mt-2 flex items-start justify-center gap-1" style={{ lineHeight: 0.9 }}>
+            <span
+              className="bg-linear-to-b from-white via-white to-white/30 bg-clip-text font-thin text-transparent drop-shadow-[0_10px_28px_rgba(0,0,0,0.25)]"
+              style={{ fontSize: "5.6rem", letterSpacing: "-0.04em", fontWeight: 200 }}
+            >
+              {temp(c.temperature, unit, lang).replace("°", "")}
+            </span>
+            <span className="mt-3 text-4xl font-light" style={{ color: palette.accent }}>
+              °
+            </span>
+          </div>
+
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-center gap-x-2.5">
+            <p className="text-2xl font-extrabold">{describe(c.code, lang)}</p>
+            <p className="text-xs text-white/75">
+              {lang === "fa" ? "احساس واقعی" : "Feels like"} {temp(c.feelsLike, unit, lang)}
+            </p>
+          </div>
+        </div>
+
+        {/* Desktop Big Temperature */}
         <div
           dir="ltr"
-          className={cn(
-            "mt-2 flex items-start gap-1",
-            lang === "fa" ? "justify-end text-right md:justify-start md:text-left" : "justify-start text-left",
-          )}
+          className="mt-2 hidden items-start justify-start gap-1 text-left md:flex"
           style={{ lineHeight: 0.9 }}
         >
           <span
             className="bg-linear-to-b from-white via-white to-white/25 bg-clip-text font-thin text-transparent drop-shadow-[0_8px_30px_rgba(0,0,0,0.15)]"
-            style={{ fontSize: "clamp(5.2rem, 20vw, 13rem)", letterSpacing: "-0.04em", fontWeight: 200 }}
+            style={{ fontSize: "clamp(7rem, 15vw, 13rem)", letterSpacing: "-0.04em", fontWeight: 200 }}
           >
             {temp(c.temperature, unit, lang).replace("°", "")}
           </span>
           <span
-            className="mt-4 font-light sm:mt-6 md:mt-10"
-            style={{ fontSize: "clamp(2.2rem, 7vw, 5rem)", color: palette.accent }}
+            className="mt-10 font-light"
+            style={{ fontSize: "clamp(3rem, 5vw, 5rem)", color: palette.accent }}
           >
             °
           </span>
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <p className="text-2xl font-bold sm:text-3xl md:text-4xl">{describe(c.code, lang)}</p>
-          <p className="text-sm sm:text-base text-white/75">
+        <div className="mt-1.5 hidden flex-wrap items-baseline gap-x-3 gap-y-1 md:flex">
+          <p className="text-4xl font-bold">{describe(c.code, lang)}</p>
+          <p className="text-base text-white/75">
             {lang === "fa" ? "احساس واقعی" : "Feels like"} {temp(c.feelsLike, unit, lang)}
           </p>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        {/* Quick Telemetry Chips */}
+        <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
           <Chip>
             <ArrowUp className="h-3.5 w-3.5 text-rose-200" />
             {temp(today.max, unit, lang)}
@@ -243,6 +267,7 @@ ${window.location.href}`);
           </Chip>
         </div>
 
+        {/* Smart Advice Pill */}
         <div
           className="mt-4 sm:mt-6 inline-flex w-full sm:w-auto max-w-full items-center gap-3 rounded-2xl border border-white/25 bg-white/15 py-2.5 pl-4 pr-3 backdrop-blur-xl"
           style={{ boxShadow: `0 0 40px -12px ${palette.accent}` }}

@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, AlertTriangle, Globe, Palette as PaletteIcon, Star, ShieldAlert } from "lucide-react";
+import {
+  RefreshCw,
+  AlertTriangle,
+  Globe,
+  Palette as PaletteIcon,
+  Star,
+  ShieldAlert,
+  Home,
+  Activity,
+  CalendarDays,
+  Radar,
+} from "lucide-react";
 import SearchBar from "./components/SearchBar";
 import CurrentWeather from "./components/CurrentWeather";
 import Details from "./components/Details";
@@ -7,6 +18,7 @@ import Hourly from "./components/Hourly";
 import Daily from "./components/Daily";
 import AnalyticsPanel from "./components/AnalyticsPanel";
 import LifestyleAdvisor from "./components/LifestyleAdvisor";
+import GoldenHourCard from "./components/GoldenHourCard";
 import RadarMap from "./components/RadarMap";
 import CityCompareModal from "./components/CityCompareModal";
 import WeatherIcon from "./components/WeatherIcon";
@@ -76,6 +88,7 @@ export default function App() {
   const [locating, setLocating] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [activeNav, setActiveNav] = useState<"top" | "analytics" | "forecast" | "radar">("top");
   const [nonce, setNonce] = useState(0);
 
   const isFa = lang === "fa";
@@ -168,6 +181,18 @@ export default function App() {
     localStorage.setItem(STORAGE_THEME, next);
   };
 
+  const scrollToSection = (id: "top" | "analytics" | "forecast" | "radar") => {
+    setActiveNav(id);
+    if (id === "top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const el = document.getElementById(`sec-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const locate = () => {
     if (!navigator.geolocation) {
       setError(isFa ? "مرورگر شما از تعیین موقعیت پشتیبانی نمی‌کند." : "Geolocation is not supported by your browser.");
@@ -249,7 +274,7 @@ export default function App() {
       <Particles code={code} isDay={isDay} />
       <div className="grain pointer-events-none fixed inset-0 z-[2]" />
 
-      <div className="relative z-10 mx-auto max-w-6xl px-3.5 pb-12 pt-4 sm:px-6 md:px-8 md:pt-8">
+      <div className="relative z-10 mx-auto max-w-6xl px-3.5 pb-24 pt-4 sm:px-6 md:px-8 md:pb-12 md:pt-8">
         {/* Header */}
         <header className="relative z-30 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center justify-between gap-2">
@@ -432,11 +457,18 @@ export default function App() {
                 onCompareClick={() => setCompareOpen(true)}
               />
               <LifestyleAdvisor data={data} lang={lang} palette={palette} />
-              <AnalyticsPanel data={data} unit={unit} lang={lang} palette={palette} />
-              <Hourly data={data} unit={unit} lang={lang} palette={palette} />
-              <Details data={data} palette={palette} windUnit={windUnit} lang={lang} />
-              <Daily data={data} unit={unit} lang={lang} />
-              <RadarMap city={city} lang={lang} />
+              <GoldenHourCard data={data} lang={lang} palette={palette} />
+              <div id="sec-analytics" className="scroll-mt-4">
+                <AnalyticsPanel data={data} unit={unit} lang={lang} palette={palette} />
+              </div>
+              <div id="sec-forecast" className="scroll-mt-4 space-y-3.5 sm:space-y-4">
+                <Hourly data={data} unit={unit} lang={lang} palette={palette} />
+                <Details data={data} palette={palette} windUnit={windUnit} lang={lang} />
+                <Daily data={data} unit={unit} lang={lang} />
+              </div>
+              <div id="sec-radar" className="scroll-mt-4">
+                <RadarMap city={city} lang={lang} />
+              </div>
             </div>
           )}
         </main>
@@ -445,6 +477,34 @@ export default function App() {
           طراحی شده توسط mlaki2078
         </footer>
       </div>
+
+      {/* Floating Glass Bottom Navigation Dock for Mobile */}
+      {data && (
+        <nav className="fixed inset-x-4 bottom-3.5 z-40 mx-auto flex max-w-sm items-center justify-around rounded-full border border-white/25 bg-slate-950/75 px-2 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.65)] backdrop-blur-2xl md:hidden">
+          {[
+            { id: "top" as const, icon: Home, label: isFa ? "نمای کلی" : "Overview" },
+            { id: "analytics" as const, icon: Activity, label: isFa ? "تحلیل" : "Analytics" },
+            { id: "forecast" as const, icon: CalendarDays, label: isFa ? "پیش‌بینی" : "Forecast" },
+            { id: "radar" as const, icon: Radar, label: isFa ? "رادار" : "Radar" },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => scrollToSection(item.id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition",
+                  active ? "bg-white text-slate-950 shadow" : "text-white/75 hover:text-white",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {compareOpen && data && (
         <CityCompareModal

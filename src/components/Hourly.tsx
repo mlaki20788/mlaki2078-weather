@@ -1,16 +1,11 @@
-import { useState } from "react";
-import { Clock, Droplets, Layers } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Clock } from "lucide-react";
 import Card from "./Card";
 import WeatherIcon from "./WeatherIcon";
-import { Lang, Palette, Unit, WeatherData, formatNum, hourOnly, temp } from "../lib/weather";
+import { Lang, Palette, Unit, WeatherData, formatNum, formatWind, hourOnly, temp, toUnit } from "../lib/weather";
 import { cn } from "../utils/cn";
 
-const COL = 72;
-const H = 165;
-const TOP = 42;
-const BOTTOM = 20;
-
-type MetricOverlay = "none" | "humidity" | "wind" | "pressure";
+type OverlayLayer = "none" | "humidity" | "wind" | "pressure";
 
 export default function Hourly({
   data,
@@ -23,179 +18,171 @@ export default function Hourly({
   lang: Lang;
   palette: Palette;
 }) {
-  const [overlay, setOverlay] = useState<MetricOverlay>("humidity");
+  const [layer, setLayer] = useState<OverlayLayer>("none");
+  const isFa = lang === "fa";
 
-  const nowHour = data.current.time.slice(0, 13);
-  let start = data.hourly.findIndex((h) => h.time.slice(0, 13) === nowHour);
-  if (start < 0) start = 0;
-  const items = data.hourly.slice(start, start + 24);
-  const n = items.length;
-  const W = n * COL;
+  const slice = useMemo(() => {
+    const nowHour = data.current.time.slice(0, 13);
+    let idx = data.hourly.findIndex((h) => h.time.slice(0, 13) === nowHour);
+    if (idx < 0) idx = 0;
+    return data.hourly.slice(idx, idx + 24);
+  }, [data]);
 
-  const temps = items.map((i) => i.temperature);
-  const min = Math.min(...temps);
-  const max = Math.max(...temps);
-  const range = max - min || 1;
+  const W = 1280;
+  const H = 160;
+  const padX = 28;
+  const padTop = 36;
+  const padBot = 24;
 
-  // Secondary metric values
-  const secVals = items.map((i) =>
-    overlay === "humidity" ? i.humidity : overlay === "wind" ? i.windSpeed : i.pressure,
+  const vals = slice.map((h) => toUnit(h.temperature, unit));
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+
+  const pts = slice.map((h, i) => {
+    const x = padX + (i / Math.max(1, slice.length - 1)) * (W - padX * 2);
+    const y = padTop + (1 - (vals[i] - min) / span) * (H - padTop - padBot);
+    return { x, y, h };
+  });
+
+  // Smooth cubic bezier path
+  let lineD = "";
+  pts.forEach((p, i) => {
+    if (i === 0) {
+      lineD += `M ${p.x} ${p.y}`;
+    } else {
+      const prev = pts[i - 1];
+      const cx = (prev.x + p.x) / 2;
+      lineD += ` C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
+    }
+  });
+  const areaD = pts.length ? `${lineD} L ${pts[pts.length - 1].x} ${H} L ${pts[0].x} ${H} Z` : "";
+
+  // Secondary layer path
+  const secVals = slice.map((h) =>
+    layer === "humidity" ? h.humidity : layer === "wind" ? h.windSpeed : h.pressure,
   );
   const secMin = Math.min(...secVals);
   const secMax = Math.max(...secVals);
-  const secRange = secMax - secMin || 1;
-
-  const isRtl = lang === "fa";
-
-  const pts = items.map((h, i) => ({
-    x: isRtl ? W - (i * COL + COL / 2) : i * COL + COL / 2,
-    y: TOP + (1 - (h.temperature - min) / range) * (H - TOP - BOTTOM),
+  const secSpan = secMax - secMin || 1;
+  const secPts = pts.map((p, i) => ({
+    x: p.x,
+    y: padTop + 10 + (1 - (secVals[i] - secMin) / secSpan) * (H - padTop - padBot - 14),
   }));
+  const secD = secPts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 
-  const secPts = items.map((_, i) => ({
-    x: isRtl ? W - (i * COL + COL / 2) : i * COL + COL / 2,
-    y: TOP + 10 + (1 - (secVals[i] - secMin) / secRange) * (H - TOP - BOTTOM - 10),
-  }));
-
-  const buildCurve = (points: { x: number; y: number }[]) => {
-    let d = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1];
-      const b = points[i];
-      const cx = (a.x + b.x) / 2;
-      d += ` C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x} ${b.y}`;
-    }
-    return d;
-  };
-
-  const line = buildCurve(pts);
-  const secLine = buildCurve(secPts);
-  const area = `${line} L ${pts[n - 1].x} ${H} L ${pts[0].x} ${H} Z`;
-
-  const overlayButtons: { id: MetricOverlay; labelFa: string; labelEn: string; color: string }[] = [
-    { id: "humidity", labelFa: "+ رطوبت", labelEn: "+ Humidity", color: "#38bdf8" },
-    { id: "wind", labelFa: "+ باد", labelEn: "+ Wind", color: "#34d399" },
-    { id: "pressure", labelFa: "+ فشار", labelEn: "+ Pressure", color: "#c084fc" },
-    { id: "none", labelFa: "فقط دما", labelEn: "Temp Only", color: "#ffffff" },
+  const layers: { id: OverlayLayer; label: string }[] = [
+    { id: "none", label: isFa ? "فقط دما" : "Temp Only" },
+    { id: "humidity", label: isFa ? "رطوبت" : "Humidity" },
+    { id: "wind", label: isFa ? "سرعت باد" : "Wind" },
+    { id: "pressure", label: isFa ? "فشار هوا" : "Pressure" },
   ];
-
-  const activeColor = overlayButtons.find((b) => b.id === overlay)?.color ?? "#38bdf8";
 
   return (
     <Card
-      title={lang === "fa" ? "نمودار تحلیلی ۲۴ ساعت آینده" : "24-Hour Multi-Layer Forecast"}
+      title={isFa ? "نمودار چندلایه ۲۴ ساعت آینده" : "24-Hour Multi-Layer Forecast"}
       icon={<Clock className="h-4 w-4" />}
-      delay={150}
+      delay={220}
       action={
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Layers className="h-3.5 w-3.5 text-white/60" />
-          {overlayButtons.map((btn) => (
+        <div className="flex flex-wrap gap-1 rounded-full border border-white/15 bg-white/10 p-0.5 text-[11px]">
+          {layers.map((l) => (
             <button
-              key={btn.id}
-              onClick={() => setOverlay(btn.id)}
+              key={l.id}
+              onClick={() => setLayer(l.id)}
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-medium transition",
-                overlay === btn.id
-                  ? "bg-white text-slate-900 shadow"
-                  : "bg-white/10 text-white/75 hover:bg-white/20",
+                "rounded-full px-2.5 py-0.5 font-medium transition",
+                layer === l.id ? "bg-white text-slate-900 shadow" : "text-white/75 hover:text-white",
               )}
             >
-              {lang === "fa" ? btn.labelFa : btn.labelEn}
+              {l.label}
             </button>
           ))}
         </div>
       }
     >
-      <div className="no-scrollbar -mx-2 overflow-x-auto px-2 pb-2">
-        <div className="relative" style={{ width: W }} dir={isRtl ? "rtl" : "ltr"}>
-          {/* "now" highlight */}
-          <div
-            className={cn(
-              "absolute inset-y-0 rounded-2xl bg-white/12 ring-1 ring-white/25",
-              isRtl ? "right-0" : "left-0",
-            )}
-            style={{ width: COL }}
-          />
-
-          {/* hours */}
-          <div className="relative flex">
-            {items.map((h, i) => (
-              <div key={h.time} className="py-2 text-center text-xs text-white/75" style={{ width: COL }}>
-                {i === 0 ? <b className="text-white">{lang === "fa" ? "اکنون" : "Now"}</b> : hourOnly(h.time, lang)}
+      <div className="no-scrollbar -mx-2 overflow-x-auto px-2" dir="ltr">
+        <div className="min-w-[1050px]">
+          {/* Hours & icons */}
+          <div className="grid grid-cols-24 text-center text-[11px] text-white/75">
+            {slice.map((h, i) => (
+              <div key={h.time} className="flex flex-col items-center gap-1">
+                <span className={cn("font-semibold", i === 0 && "text-amber-300")}>
+                  {i === 0 ? (isFa ? "اکنون" : "Now") : hourOnly(h.time, lang)}
+                </span>
+                <WeatherIcon code={h.code} isDay={h.isDay} className="h-5 w-5" />
               </div>
             ))}
           </div>
 
-          {/* curve */}
-          <div className="relative" style={{ height: H }}>
-            <svg width={W} height={H} className="absolute left-0 top-0 overflow-visible">
-              <defs>
-                <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={palette.accent} stopOpacity="0.42" />
-                  <stop offset="1" stopColor={palette.accent} stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="line-stroke" x1="1" y1="0" x2="0" y2="0">
-                  <stop offset="0" stopColor="#fff" />
-                  <stop offset="1" stopColor={palette.accent} />
-                </linearGradient>
-              </defs>
-              <path d={area} fill="url(#area-fill)" />
+          {/* SVG Curve */}
+          <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-40 w-full overflow-visible">
+            <defs>
+              <linearGradient id="temp-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={palette.accent} stopOpacity="0.45" />
+                <stop offset="100%" stopColor={palette.accent} stopOpacity="0" />
+              </linearGradient>
+            </defs>
 
-              {/* Secondary correlated curve */}
-              {overlay !== "none" && (
-                <path
-                  d={secLine}
-                  fill="none"
-                  stroke={activeColor}
-                  strokeWidth="2"
-                  strokeDasharray="5 5"
-                  opacity="0.8"
-                />
-              )}
-
+            {areaD && <path d={areaD} fill="url(#temp-area)" />}
+            {lineD && (
               <path
-                d={line}
+                d={lineD}
                 fill="none"
-                stroke="url(#line-stroke)"
+                stroke={palette.accent}
                 strokeWidth="3.5"
                 strokeLinecap="round"
-                style={{ filter: `drop-shadow(0 4px 10px ${palette.accent}66)` }}
+                style={{ filter: `drop-shadow(0 0 8px ${palette.accent})` }}
               />
-              {pts.map((p, i) => (
-                <g key={i}>
-                  {i === 0 && <circle cx={p.x} cy={p.y} r="11" fill={palette.accent} opacity="0.35" />}
-                  <circle cx={p.x} cy={p.y} r={i === 0 ? 6 : 3.5} fill="#fff" stroke={palette.accent} strokeWidth="2" />
-                </g>
-              ))}
-            </svg>
-            {items.map((h, i) => (
-              <div
-                key={h.time}
-                className="absolute text-center text-[15px] font-semibold"
-                style={{ width: COL, left: pts[i].x - COL / 2, top: pts[i].y - 32 }}
-              >
-                {temp(h.temperature, unit, lang)}
-              </div>
-            ))}
-          </div>
+            )}
 
-          {/* icons + rain + secondary value */}
-          <div className="relative flex">
-            {items.map((h, idx) => (
-              <div key={h.time} className="flex flex-col items-center gap-1 pb-2 pt-1" style={{ width: COL }}>
-                <WeatherIcon code={h.code} isDay={h.isDay} className="h-7 w-7" />
-                <span className="flex items-center gap-0.5 text-[11px] text-sky-100/90">
-                  <Droplets className="h-3 w-3" />
-                  {formatNum(h.rainChance, lang)}
-                  {lang === "fa" ? "٪" : "%"}
-                </span>
-                {overlay !== "none" && (
-                  <span className="text-[10px] font-medium" style={{ color: activeColor }}>
-                    {overlay === "humidity" && `${formatNum(secVals[idx], lang)}%`}
-                    {overlay === "wind" && `${formatNum(secVals[idx], lang)} km/h`}
-                    {overlay === "pressure" && `${formatNum(Math.round(secVals[idx]), lang)}`}
-                  </span>
-                )}
+            {layer !== "none" && secD && (
+              <path
+                d={secD}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="2"
+                strokeDasharray="5 5"
+                opacity="0.9"
+              />
+            )}
+
+            {pts.map((p, i) => (
+              <g key={p.h.time}>
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={i === 0 ? 5.5 : 3.5}
+                  fill={i === 0 ? "#ffffff" : palette.accent}
+                  stroke="#0f172a"
+                  strokeWidth="1.5"
+                />
+                <text
+                  x={p.x}
+                  y={p.y - 11}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fontWeight="700"
+                  fill="#ffffff"
+                >
+                  {temp(p.h.temperature, unit, lang)}
+                </text>
+              </g>
+            ))}
+          </svg>
+
+          {/* Bottom metrics row */}
+          <div className="grid grid-cols-24 text-center text-[10px] text-sky-200/85">
+            {slice.map((h) => (
+              <div key={h.time}>
+                {layer === "humidity"
+                  ? `${formatNum(h.humidity, lang)}%`
+                  : layer === "wind"
+                    ? `${formatWind(h.windSpeed, "kmh", lang)}`
+                    : layer === "pressure"
+                      ? `${formatNum(Math.round(h.pressure), lang)}`
+                      : h.rainChance > 0
+                        ? `${formatNum(h.rainChance, lang)}%`
+                        : "—"}
               </div>
             ))}
           </div>
