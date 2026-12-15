@@ -138,7 +138,10 @@ export default function App() {
   }, []);
 
   const isPinned = useMemo(
-    () => pinnedCities.some((c) => Math.abs(c.latitude - city.latitude) < 0.02 && Math.abs(c.longitude - city.longitude) < 0.02),
+    () =>
+      pinnedCities.some(
+        (c) => Math.abs(c.latitude - city.latitude) < 0.02 && Math.abs(c.longitude - city.longitude) < 0.02,
+      ),
     [pinnedCities, city],
   );
 
@@ -195,7 +198,9 @@ export default function App() {
 
   const locate = () => {
     if (!navigator.geolocation) {
-      setError(isFa ? "مرورگر شما از تعیین موقعیت پشتیبانی نمی‌کند." : "Geolocation is not supported by your browser.");
+      setError(
+        isFa ? "مرورگر شما از تعیین موقعیت پشتیبانی نمی‌کند." : "Geolocation is not supported by your browser.",
+      );
       return;
     }
     setLocating(true);
@@ -341,10 +346,41 @@ export default function App() {
           </div>
         </header>
 
-        {/* Pinned cities strip + unit toggles */}
-        <div className="relative z-20 mt-4 flex items-center gap-2">
-          <div className="no-scrollbar -mx-1 flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-x-auto px-1 py-1">
-            <span className="flex shrink-0 items-center gap-1 text-xs text-white/60">
+        {/* Pinned cities strip + unit toggles (2 clean rows on mobile, single row on desktop) */}
+        <div className="relative z-20 mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-2 sm:order-2">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-white/70 sm:hidden">
+              <Star className="h-3.5 w-3.5 text-amber-300" />
+              {isFa ? "شهرهای پین‌شده" : "Pinned Cities"}
+            </span>
+
+            <div className="flex shrink-0 items-center gap-1.5" dir="ltr">
+              <button
+                onClick={toggleWindUnit}
+                className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl transition hover:bg-white/20"
+              >
+                {windUnit === "kmh" ? "km/h" : "m/s"}
+              </button>
+
+              <div className="relative flex rounded-full border border-white/25 bg-white/10 p-0.5 text-[11px] backdrop-blur-xl">
+                {(["C", "F"] as Unit[]).map((u) => (
+                  <button
+                    key={u}
+                    onClick={() => toggleUnit(u)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 font-semibold transition",
+                      unit === u ? "bg-white text-slate-900 shadow" : "text-white/80 hover:text-white",
+                    )}
+                  >
+                    °{u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="no-scrollbar -mx-1 flex min-w-0 flex-1 items-center gap-1.5 sm:order-1 sm:gap-2 overflow-x-auto px-1 py-1">
+            <span className="hidden shrink-0 items-center gap-1 text-xs text-white/60 sm:flex">
               <Star className="h-3.5 w-3.5 text-amber-300" />
             </span>
             {pinnedCities.map((c, i) => {
@@ -357,7 +393,7 @@ export default function App() {
                   key={`${c.name}-${c.latitude}`}
                   onClick={() => selectCity(c)}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-2.5 pr-3 text-xs sm:text-sm backdrop-blur-xl transition",
+                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1.5 pl-3 pr-3.5 text-xs sm:text-sm backdrop-blur-xl transition",
                     active
                       ? "border-white bg-white text-slate-900 shadow-[0_6px_24px_-6px_rgba(255,255,255,0.7)]"
                       : "border-white/20 bg-white/10 text-white hover:-translate-y-0.5 hover:bg-white/20",
@@ -377,30 +413,6 @@ export default function App() {
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5" dir="ltr">
-            <button
-              onClick={toggleWindUnit}
-              className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1.5 text-[11px] font-medium text-white/85 backdrop-blur-xl transition hover:bg-white/20"
-            >
-              {windUnit === "kmh" ? "km/h" : "m/s"}
-            </button>
-
-            <div className="relative flex rounded-full border border-white/25 bg-white/10 p-0.5 text-[11px] backdrop-blur-xl">
-              {(["C", "F"] as Unit[]).map((u) => (
-                <button
-                  key={u}
-                  onClick={() => toggleUnit(u)}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 font-semibold transition",
-                    unit === u ? "bg-white text-slate-900 shadow" : "text-white/80 hover:text-white",
-                  )}
-                >
-                  °{u}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
