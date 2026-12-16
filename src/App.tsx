@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import SearchBar from "./components/SearchBar";
 import CurrentWeather from "./components/CurrentWeather";
+import SmartNowcastCard from "./components/SmartNowcastCard";
+import ActivitySuitabilityCard from "./components/ActivitySuitabilityCard";
+import RoutePlannerCard from "./components/RoutePlannerCard";
+import HistoricalBaselineCard from "./components/HistoricalBaselineCard";
 import Details from "./components/Details";
 import Hourly from "./components/Hourly";
 import Daily from "./components/Daily";
@@ -346,7 +350,7 @@ export default function App() {
           </div>
         </header>
 
-        {/* Pinned cities strip + unit toggles (2 clean rows on mobile, single row on desktop) */}
+        {/* Pinned cities strip + unit toggles (Clean 2-row layout on mobile) */}
         <div className="relative z-20 mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:order-2">
             <span className="flex items-center gap-1.5 text-xs font-medium text-white/70 sm:hidden">
@@ -468,9 +472,19 @@ export default function App() {
                 onTogglePin={togglePinCity}
                 onCompareClick={() => setCompareOpen(true)}
               />
+              <SmartNowcastCard data={data} unit={unit} lang={lang} palette={palette} />
+              <ActivitySuitabilityCard data={data} lang={lang} palette={palette} />
               <LifestyleAdvisor data={data} lang={lang} palette={palette} />
               <GoldenHourCard data={data} lang={lang} palette={palette} />
-              <div id="sec-analytics" className="scroll-mt-4">
+              <RoutePlannerCard baseCity={city} unit={unit} windUnit={windUnit} lang={lang} palette={palette} />
+              <div id="sec-analytics" className="scroll-mt-4 space-y-3.5 sm:space-y-4">
+                <HistoricalBaselineCard
+                  city={city}
+                  todayTemp={data.current.temperature}
+                  unit={unit}
+                  lang={lang}
+                  palette={palette}
+                />
                 <AnalyticsPanel data={data} unit={unit} lang={lang} palette={palette} />
               </div>
               <div id="sec-forecast" className="scroll-mt-4 space-y-3.5 sm:space-y-4">
